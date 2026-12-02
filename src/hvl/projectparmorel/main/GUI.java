@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 import org.eclipse.emf.common.util.EList;
 import org.eclipse.emf.common.util.URI;
@@ -26,6 +27,8 @@ import no.hvl.projectparmorel.qlearning.Error;
 import no.hvl.projectparmorel.qlearning.ErrorExtractor;
 import no.hvl.projectparmorel.qlearning.ModelType;
 import no.hvl.projectparmorel.qlearning.QSolution;
+import no.hvl.projectparmorel.qlearning.bpmn.BpmnErrorExtractor;
+import no.hvl.projectparmorel.qlearning.bpmn.BpmnQModelFixer;
 import no.hvl.projectparmorel.qlearning.ecore.EcoreErrorExtractor;
 import no.hvl.projectparmorel.qlearning.ecore.EcoreQModelFixer;
 import no.hvl.projectparmorel.qlearning.reward.PreferenceOption;
@@ -86,7 +89,6 @@ public class GUI extends JPanel {
 	}
 
 	public GUI() {
-		ql = new EcoreQModelFixer();
 		// construct components
 		importButton = new JButton("Import model");
 		repairButton = new JButton("Repair");
@@ -207,6 +209,8 @@ public class GUI extends JPanel {
 	void importButtonPressed() throws IllegalAccessException, IllegalArgumentException, InvocationTargetException, NoSuchMethodException, SecurityException, IOException {
 		JFileChooser chooser = new JFileChooser();
 		chooser.setMultiSelectionEnabled(true);
+		chooser.setAcceptAllFileFilterUsed(false);
+		chooser.setFileFilter(new FileNameExtensionFilter("Ecore and BPMN models", "ecore", "bpmn"));
 		chooser.showOpenDialog((Frame) null);
 		File[] files = chooser.getSelectedFiles();
 		setFiles(files);
@@ -229,7 +233,16 @@ public class GUI extends JPanel {
 //		Set<Integer> unsupportedErrors = new HashSet<>();
 //		unsupportedErrors.add(4);
 //		unsupportedErrors.add(6);
-		ErrorExtractor errorExtractor = new EcoreErrorExtractor();
+		ErrorExtractor errorExtractor;
+		if (isBpmn(uri)) {
+			ql = new BpmnQModelFixer();
+			errorExtractor = new BpmnErrorExtractor();
+		} else if (isEcore(uri)) {
+			ql = new EcoreQModelFixer();
+			errorExtractor = new EcoreErrorExtractor();
+		} else {
+			throw new IllegalArgumentException("Unsupported model type: " + uri);
+		}
 		errors = errorExtractor.extractErrorsFrom(auxModel, false);
 //		ql.nuQueue = errors;
 		
@@ -331,17 +344,33 @@ public class GUI extends JPanel {
 		frame.setVisible(true);
 	}
 	
+	private static boolean isBpmn(URI uri) {
+		return "bpmn".equals(uri.fileExtension());
+	}
+
+	private static boolean isEcore(URI uri) {
+		return "ecore".equals(uri.fileExtension());
+	}
+
+	private static ResourceSet createResourceSet(URI uri) {
+		if (isBpmn(uri)) {
+			return BpmnQModelFixer.createResourceSet();
+		} else if (isEcore(uri)) {
+			ResourceSet resourceSet = new ResourceSetImpl();
+			resourceSet.getResourceFactoryRegistry().getExtensionToFactoryMap().put("ecore",
+					new EcoreResourceFactoryImpl());
+			return resourceSet;
+		}
+		throw new IllegalArgumentException("Unsupported model type: " + uri);
+	}
+
 	private static Resource getModel(URI uri) {
-		ResourceSet resourceSet = new ResourceSetImpl();
-		resourceSet.getResourceFactoryRegistry().getExtensionToFactoryMap().put("ecore",
-				new EcoreResourceFactoryImpl());
+		ResourceSet resourceSet = createResourceSet(uri);
 		return resourceSet.getResource(uri, true);
 	}
 	
 	private static Resource copy(Resource model, URI uri) {
-		ResourceSet resourceSet = new ResourceSetImpl();
-		resourceSet.getResourceFactoryRegistry().getExtensionToFactoryMap().put("ecore",
-				new EcoreResourceFactoryImpl());
+		ResourceSet resourceSet = createResourceSet(uri);
 		Resource modelCopy = resourceSet.createResource(uri);
 		EList<EObject> contents = model.getContents();
 		modelCopy.getContents().addAll(EcoreUtil.copyAll(contents));

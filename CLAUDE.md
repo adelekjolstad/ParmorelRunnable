@@ -47,6 +47,6 @@ RCP="out:src:projectparmorel/src:projectparmorel/SimilarityMetamodelsChecker/eps
 java -cp "$RCP" hvl.projectparmorel.main.GUI      # interactive: import → choose preferences → repair → export
 java -cp "$RCP" hvl.projectparmorel.main.Main     # repairs every model in mutants/ into fixed/
 ```
-`Main` fails on models already present in `fixed/` — clear it before re-running. The GUI writes its working copy as `repaired-<name>` next to the imported model and fails if that file already exists.
+`Main` fails on models already present in `fixed/` — clear it before re-running. The GUI reads `.ecore` and `.bpmn` files (the file extension decides which `ModelFixer` and `ErrorExtractor` it uses). It writes its working copy as `repaired-<name>` next to the imported model and fails if that file already exists.
 
 Tests (`projectparmorel/test`, JUnit 5 Jupiter; only knowledge/Q-table classes are covered) are run from IntelliJ; they need `junit-jupiter-api` on the classpath.
